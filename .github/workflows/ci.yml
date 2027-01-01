@@ -61,4 +61,9 @@ jobs:
         run: just lint
 
       - name: Test
-        run: just test
+        run: |
+          if ! just test; then
+            echo "=== Full build/test log (last 120 lines) ==="
+            tail -n 120 "${TMPDIR:-/tmp}/cli-ui-Shrinkage.log" 2>/dev/null || true
+            exit 1
+          fi

@@ -125,7 +125,7 @@ app_sign_bundle() {
         security list-keychains -d user -s "$keychain" "${existing[@]+"${existing[@]}"}" >/dev/null 2>&1 || true
     fi
     if [[ -d "$app/Contents/PlugIns" ]]; then
-        for plugin in "$app/Contents/PlugIns"/*.appex; do
+        for plugin in "$app/Contents/PlugIns"/*.appex "$app/Contents/PlugIns"/*.xctest; do
             [[ -d "$plugin" ]] || continue
             if ! out="$(codesign --force --preserve-metadata=entitlements --timestamp=none \
                 --keychain "$keychain" --sign "$APP_SIGNING_NAME" "$plugin" 2>&1)"; then
@@ -196,7 +196,7 @@ app_sign_local() {
         return
     fi
     if [[ -d "$app/Contents/PlugIns" ]]; then
-        for plugin in "$app/Contents/PlugIns"/*.appex; do
+        for plugin in "$app/Contents/PlugIns"/*.appex "$app/Contents/PlugIns"/*.xctest; do
             [[ -d "$plugin" ]] || continue
             codesign --force --preserve-metadata=entitlements --timestamp=none \
                 --sign "$identity" "$plugin" >/dev/null 2>&1 || { ui_err "codesign failed for $plugin"; return 1; }
