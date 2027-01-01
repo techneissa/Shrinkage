@@ -3,10 +3,12 @@ import SwiftUI
 
 /// Remembers the hosting window's size and position between launches.
 ///
-/// SwiftUI's `Window` scene does not reliably restore its frame on its own,
-/// so this hands the job to AppKit's frame autosave, which writes the frame
-/// to `UserDefaults` on every move and resize and reads it back on launch.
-/// Place it anywhere in the window's view tree; it draws nothing.
+/// SwiftUI's `Window` scene applies its default size and centers the window
+/// after the hosting view attaches, which would overwrite an earlier restore
+/// or make the window visibly jump after appearing. Restoring synchronously
+/// before the window is shown, keeping it transparent during the first layout
+/// pass when a saved frame exists, and re-applying before revealing it lets
+/// the window open directly at its last placement without jumping.
 struct WindowFrameAutosave: NSViewRepresentable {
     let name: String
 
@@ -30,13 +32,31 @@ struct WindowFrameAutosave: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window, window.frameAutosaveName != name else { return }
-            // SwiftUI applies its default size after the view lands in the
-            // window, so the saved frame is restored one turn later or it is
-            // overwritten before it is ever seen.
+
+            // Let AppKit's frame autosave own placement instead of fighting
+            // SwiftUI/AppKit scene restoration.
+            window.isRestorable = false
+
+            let savedKey = "NSWindow Frame \(name)"
+            let hasSavedFrame = UserDefaults.standard.string(forKey: savedKey) != nil
+            let shouldMaskReveal = hasSavedFrame && !window.isVisible
+
+            if hasSavedFrame {
+                window.setFrameUsingName(name)
+            }
+            if shouldMaskReveal {
+                window.alphaValue = 0
+            }
+
             let name = name
             DispatchQueue.main.async {
+                if hasSavedFrame {
+                    window.setFrameUsingName(name)
+                }
                 window.setFrameAutosaveName(name)
-                window.setFrameUsingName(name)
+                if shouldMaskReveal {
+                    window.alphaValue = 1
+                }
             }
         }
     }

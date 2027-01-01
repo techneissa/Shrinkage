@@ -111,16 +111,34 @@ app_ensure_signing_identity() {
 # Re-signs a built bundle inside-out with the local identity so embedded
 # extensions keep their sandbox entitlements.
 app_sign_bundle() {
-    local app="$1" plugin
+    local app="$1" keychain="$PWD/$APP_SIGNING_KEYCHAIN" plugin out
+    # On headless runners (e.g. GitHub Actions), codesign needs the custom
+    # keychain in the user search list to resolve the private key cleanly.
+    if ! security list-keychains -d user 2>/dev/null | grep -Fq "$keychain"; then
+        local existing=() line
+        while IFS= read -r line; do
+            line="${line#"${line%%[![:space:]]*}"}"
+            line="${line%\"}"
+            line="${line#\"}"
+            [[ -n "$line" ]] && existing+=("$line")
+        done < <(security list-keychains -d user 2>/dev/null)
+        security list-keychains -d user -s "$keychain" "${existing[@]+"${existing[@]}"}" >/dev/null 2>&1 || true
+    fi
     if [[ -d "$app/Contents/PlugIns" ]]; then
         for plugin in "$app/Contents/PlugIns"/*.appex; do
             [[ -d "$plugin" ]] || continue
-            codesign --force --preserve-metadata=entitlements \
-                --keychain "$PWD/$APP_SIGNING_KEYCHAIN" --sign "$APP_SIGNING_NAME" "$plugin" >/dev/null 2>&1 || return 1
+            if ! out="$(codesign --force --preserve-metadata=entitlements --timestamp=none \
+                --keychain "$keychain" --sign "$APP_SIGNING_NAME" "$plugin" 2>&1)"; then
+                ui_err "codesign failed for $plugin: $out"
+                return 1
+            fi
         done
     fi
-    codesign --force --preserve-metadata=entitlements \
-        --keychain "$PWD/$APP_SIGNING_KEYCHAIN" --sign "$APP_SIGNING_NAME" "$app" >/dev/null 2>&1
+    if ! out="$(codesign --force --preserve-metadata=entitlements --timestamp=none \
+        --keychain "$keychain" --sign "$APP_SIGNING_NAME" "$app" 2>&1)"; then
+        ui_err "codesign failed for $app: $out"
+        return 1
+    fi
 }
 
 # "created a new signing identity" or "signed", for step summaries.
@@ -129,7 +147,7 @@ app_sign() {
     if app_ensure_signing_identity; then
         note="signed with a new local identity; allow folder access once more"
     fi
-    app_sign_bundle "$1" || { ui_err "codesign failed for $1"; return 1; }
+    app_sign_bundle "$1" || return 1
     printf '%s' "$note"
 }
 

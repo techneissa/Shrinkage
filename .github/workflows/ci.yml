@@ -10,6 +10,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  HOMEBREW_NO_ENV_HINTS: "1"
+  HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
+  NO_LIVE: "1"
+
 jobs:
   build-and-test:
     runs-on: macos-15
@@ -24,14 +31,34 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
-      - name: Install tools
-        run: brew install xcodegen just ghostscript ffmpeg shellcheck
+      - name: Cache Homebrew downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/Homebrew
+          key: brew-${{ runner.os }}-${{ runner.arch }}-xcodegen-just-gs-ffmpeg-shellcheck
+
+      - name: Install missing tools
+        run: |
+          pkgs=()
+          for pair in xcodegen:xcodegen just:just gs:ghostscript ffmpeg:ffmpeg shellcheck:shellcheck; do
+            cmd="${pair%%:*}"
+            pkg="${pair##*:}"
+            command -v "$cmd" >/dev/null 2>&1 || pkgs+=("$pkg")
+          done
+          if (( ${#pkgs[@]} > 0 )); then
+            brew install "${pkgs[@]}"
+          fi
+
+      - name: Cache build products
+        uses: actions/cache@v4
+        with:
+          path: .build/Build/Intermediates.noindex
+          key: derived-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project.yml', 'Sources/**/*.swift', 'Tests/**/*.swift') }}
+          restore-keys: |
+            derived-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Lint scripts
-        run: NO_LIVE=1 just lint
-
-      - name: Doctor
-        run: NO_LIVE=1 just doctor
+        run: just lint
 
       - name: Test
-        run: NO_LIVE=1 just test
+        run: just test
