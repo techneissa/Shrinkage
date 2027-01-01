@@ -1,0 +1,191 @@
+import SwiftUI
+
+/// Settings › About: who made the app, where it lives, and its updates.
+struct AboutTab: View {
+    @Bindable var updates: UpdateController
+
+    var body: some View {
+        VStack(spacing: 18) {
+            header
+            links
+            SettingsCard(title: "Updates", symbol: "arrow.down.circle") {
+                UpdateStatusLine(updates: updates)
+                Divider()
+                HStack {
+                    Toggle("Check automatically", isOn: $updates.checkAutomatically)
+                        .toggleStyle(.checkbox)
+                    Spacer()
+                    Button("Check Now") { updates.check(userInitiated: true) }
+                        .focusEffectDisabled()
+                        .disabled(updates.state == .checking || updates.state == .downloading || updates.state == .installing)
+                }
+                LastChecked(date: updates.lastChecked)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
+        .frame(width: 440)
+        .focusEffectDisabled()
+    }
+
+    private var header: some View {
+        VStack(spacing: 4) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 72, height: 72)
+                .accessibilityHidden(true)
+            Text("Shrinkage")
+                .font(.title2.weight(.semibold))
+            Text(AppInfo.versionLine)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+            Text(AppInfo.copyright)
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    private var links: some View {
+        HStack(spacing: 14) {
+            LinkIcon(url: AppLinks.repository, help: "Shrinkage on GitHub") {
+                Image("GitHubMark")
+                    .resizable()
+                    .foregroundStyle(.primary)
+                    .frame(width: 22, height: 22)
+            }
+            LinkIcon(url: AppLinks.kofi, help: "Support on Ko-fi") {
+                Image("KoFiMark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 22, height: 22)
+            }
+        }
+    }
+}
+
+/// Version and copyright read from the bundle.
+enum AppInfo {
+    /// "Version 1.0.0 (123)".
+    static var versionLine: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info["CFBundleVersion"] as? String ?? "?"
+        return "Version \(version) (\(build))"
+    }
+
+    static var copyright: String {
+        Bundle.main.infoDictionary?["NSHumanReadableCopyright"] as? String ?? ""
+    }
+}
+
+/// A small icon that opens a page in the browser.
+private struct LinkIcon<Icon: View>: View {
+    let url: URL
+    let help: String
+    @ViewBuilder let icon: Icon
+    @Environment(\.openURL) private var openURL
+    @State private var isHovering = false
+
+    var body: some View {
+        Button { openURL(url) } label: {
+            icon
+                .padding(6)
+                .background(.quaternary.opacity(isHovering ? 1 : 0), in: RoundedRectangle(cornerRadius: 7))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .onHover { isHovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: isHovering)
+        .help(help)
+        .accessibilityLabel(help)
+        .accessibilityAddTraits(.isLink)
+    }
+}
+
+/// One line saying where updates stand, with the actions that fit.
+struct UpdateStatusLine: View {
+    @Bindable var updates: UpdateController
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            HStack(spacing: 8) {
+                content
+            }
+            .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+            if updates.availableRelease != nil {
+                HStack(spacing: 12) {
+                    Button("Release Notes") { updates.openReleasePage() }
+                        .buttonStyle(.borderless)
+                        .focusEffectDisabled()
+                    Button("Install and Relaunch") { updates.install() }
+                        .focusEffectDisabled()
+                        .themedProminentButton()
+                }
+            }
+        }
+        .font(.callout)
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch updates.state {
+        case .idle:
+            icon("checkmark.circle", .secondary)
+            Text(updates.lastChecked == nil ? "Not checked yet" : "No new version")
+                .foregroundStyle(.secondary)
+        case .checking:
+            ProgressView().controlSize(.small)
+            Text("Checking…")
+        case .upToDate:
+            icon("checkmark.circle.fill", .green)
+            Text("Up to date")
+        case .available(let release):
+            icon("arrow.down.circle.fill", .accentColor)
+            Text("Version \(release.version?.description ?? release.tagName) available")
+        case .downloading:
+            icon("arrow.down.circle", .accentColor)
+            ProgressView(updates.downloadProgress)
+                .progressViewStyle(.linear)
+                .labelsHidden()
+            Button("Cancel") { updates.cancelDownload() }
+                .buttonStyle(.borderless)
+                .focusEffectDisabled()
+        case .installing:
+            ProgressView().controlSize(.small)
+            Text("Installing…")
+        case .failed(let message):
+            icon("exclamationmark.triangle.fill", .orange)
+            Text(message)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button("Retry") { updates.retry() }
+                .buttonStyle(.borderless)
+                .focusEffectDisabled()
+        }
+    }
+
+    private func icon(_ name: String, _ tint: Color) -> some View {
+        Image(systemName: name)
+            .foregroundStyle(tint)
+            .accessibilityHidden(true)
+    }
+}
+
+/// "Last checked 5 minutes ago", kept current while the window is open.
+private struct LastChecked: View {
+    let date: Date?
+
+    var body: some View {
+        if let date {
+            TimelineView(.everyMinute) { _ in
+                Text("Last checked \(date.formatted(.relative(presentation: .named)))")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}

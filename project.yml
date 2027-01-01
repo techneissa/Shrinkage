@@ -1,0 +1,244 @@
+name: Shrinkage
+
+options:
+  bundleIdPrefix: dev.techneissa
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+
+targets:
+  Shrinkage:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/Shrinkage
+    dependencies:
+      - target: ShrinkageQuickAction
+    settings:
+      base:
+        PRODUCT_NAME: Shrinkage
+        PRODUCT_BUNDLE_IDENTIFIER: dev.techneissa.Shrinkage
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_USER_SELECTED_FILES: readwrite
+        COMBINE_HIDPI_IMAGES: YES
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - "@executable_path/../Frameworks"
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Shrinkage
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSHumanReadableCopyright: © 2026-2027 Eissa Hussain. MIT License.
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHighResolutionCapable: true
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        # Types macOS does not declare itself, read through ffmpeg.
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: org.matroska.mkv
+            UTTypeDescription: Matroska video
+            UTTypeConformsTo: [public.movie, public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [mkv]
+          - UTTypeIdentifier: org.xiph.ogv
+            UTTypeDescription: Ogg video
+            UTTypeConformsTo: [public.movie, public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [ogv, ogm]
+          - UTTypeIdentifier: org.matroska.mka
+            UTTypeDescription: Matroska audio
+            UTTypeConformsTo: [public.audio, public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [mka]
+          - UTTypeIdentifier: com.monkeysaudio.ape
+            UTTypeDescription: Monkey's Audio
+            UTTypeConformsTo: [public.audio, public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [ape]
+          - UTTypeIdentifier: com.wavpack.wv
+            UTTypeDescription: WavPack audio
+            UTTypeConformsTo: [public.audio, public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [wv]
+          - UTTypeIdentifier: com.dts.dts-audio
+            UTTypeDescription: DTS audio
+            UTTypeConformsTo: [public.audio, public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [dts]
+        # Finder lists these under Services in the context menu.
+        NSServices:
+          - NSMenuItem:
+              default: Shrink with Shrinkage
+            NSMessage: shrinkFiles
+            NSPortName: Shrinkage
+            NSRequiredContext: {}
+            NSSendFileTypes: &serviceTypes
+              - public.folder
+              - com.adobe.pdf
+              - public.image
+              - public.movie
+              - public.audio
+              - org.openxmlformats.wordprocessingml.document
+              - org.openxmlformats.presentationml.presentation
+              - org.openxmlformats.spreadsheetml.sheet
+              - org.oasis-open.opendocument.text
+              - org.oasis-open.opendocument.spreadsheet
+              - org.oasis-open.opendocument.presentation
+              - org.oasis-open.opendocument.graphics
+              - org.idpf.epub-container
+              - com.apple.iwork.keynote.sffkey
+              - com.apple.iwork.keynote.key
+              - com.apple.iwork.pages.sffpages
+              - com.apple.iwork.pages.pages
+              - com.apple.iwork.numbers.sffnumbers
+              - com.apple.iwork.numbers.numbers
+              - com.adobe.postscript
+          - NSMenuItem:
+              default: Add to Shrinkage
+            NSMessage: addFiles
+            NSPortName: Shrinkage
+            NSRequiredContext: {}
+            NSSendFileTypes: *serviceTypes
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: PDF Document
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.adobe.pdf
+          - CFBundleTypeName: PostScript Document
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.adobe.postscript
+              - com.adobe.encapsulated-postscript
+          - CFBundleTypeName: Image
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.jpeg
+              - public.png
+              - public.heic
+              - public.tiff
+              - com.microsoft.bmp
+              - com.compuserve.gif
+              - org.webmproject.webp
+              - public.camera-raw-image
+              - public.heif
+              - public.avif
+              - public.jpeg-2000
+              - public.jpeg-xl
+              - com.adobe.photoshop-image
+              - com.truevision.tga-image
+          - CFBundleTypeName: Video
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.mpeg-4
+              - com.apple.quicktime-movie
+              - com.apple.m4v-video
+              - public.3gpp
+              - public.3gpp2
+              - public.mpeg
+              - public.mpeg-2-transport-stream
+              - public.avchd-mpeg-2-transport-stream
+              - org.matroska.mkv
+              - org.webmproject.webm
+              - public.avi
+              - com.adobe.flash.video
+              - com.microsoft.windows-media-wmv
+              - org.xiph.ogv
+          - CFBundleTypeName: Audio
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.mp3
+              - com.microsoft.waveform-audio
+              - public.aiff-audio
+              - public.mpeg-4-audio
+              - org.xiph.flac
+              - com.apple.coreaudio-format
+              - public.aac-audio
+              - public.aifc-audio
+              - public.au-audio
+              - com.sony.wave64
+              - com.apple.protected-mpeg-4-audio-b
+              - org.xiph.ogg-audio
+              - public.mp2
+              - public.ac3-audio
+              - public.enhanced-ac3-audio
+              - org.matroska.mka
+              - com.microsoft.windows-media-wma
+              - com.dts.dts-audio
+              - com.monkeysaudio.ape
+              - com.wavpack.wv
+              - org.3gpp.adaptive-multi-rate-audio
+          - CFBundleTypeName: Document
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - org.openxmlformats.wordprocessingml.document
+              - org.openxmlformats.presentationml.presentation
+              - org.openxmlformats.spreadsheetml.sheet
+              - org.oasis-open.opendocument.text
+              - org.oasis-open.opendocument.spreadsheet
+              - org.oasis-open.opendocument.presentation
+              - org.oasis-open.opendocument.graphics
+              - org.idpf.epub-container
+              - com.apple.iwork.keynote.sffkey
+              - com.apple.iwork.keynote.key
+              - com.apple.keynote.key
+              - com.apple.iwork.pages.sffpages
+              - com.apple.iwork.pages.pages
+              - com.apple.iwork.numbers.sffnumbers
+              - com.apple.iwork.numbers.numbers
+
+  ShrinkageQuickAction:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Sources/QuickAction
+        excludes:
+          - Info.plist
+          - QuickAction.entitlements
+    settings:
+      base:
+        PRODUCT_NAME: ShrinkageQuickAction
+        PRODUCT_BUNDLE_IDENTIFIER: dev.techneissa.Shrinkage.quick-action
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_FILE: Sources/QuickAction/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Sources/QuickAction/QuickAction.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - "@executable_path/../Frameworks"
+          - "@executable_path/../../../../Frameworks"
+
+  ShrinkageTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/ShrinkageTests
+    dependencies:
+      - target: Shrinkage
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.techneissa.ShrinkageTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Shrinkage.app/Contents/MacOS/Shrinkage
+        BUNDLE_LOADER: $(TEST_HOST)
