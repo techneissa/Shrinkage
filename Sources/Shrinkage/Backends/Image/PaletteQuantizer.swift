@@ -446,7 +446,11 @@ private struct NearestCache {
         let slot = Int((color &* 2_654_435_761) >> 16)
         let entry = entries[slot]
         if entry.value >= 0, entry.key == color { return Int(entry.value) }
-        let seedSlot = Int(((color >> 28) << 10) | (((color >> 20) & 0xF) << 6) | (((color >> 12) & 0xF) << 2) | ((color >> 6) & 0x3))
+        let sr: UInt32 = (color >> 28) << 10
+        let sg: UInt32 = ((color >> 20) & 0xF) << 6
+        let sb: UInt32 = ((color >> 12) & 0xF) << 2
+        let sa: UInt32 = (color >> 6) & 0x3
+        let seedSlot = Int(sr | sg | sb | sa)
         let seeded = Int(seeds[seedSlot])
         let index = query.nearest(to: unpacked, hint: seeded >= 0 ? seeded : hint)
         entries[slot] = Entry(key: color, value: Int16(index))
