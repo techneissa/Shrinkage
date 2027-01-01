@@ -14,18 +14,39 @@ struct AboutTab: View {
                 HStack {
                     Toggle("Check automatically", isOn: $updates.checkAutomatically)
                         .toggleStyle(.checkbox)
-                    Spacer()
-                    Button("Check Now") { updates.check(userInitiated: true) }
                         .focusEffectDisabled()
-                        .disabled(updates.state == .checking || updates.state == .downloading || updates.state == .installing)
+                    Spacer()
+                    actionButton
                 }
+                .frame(height: 24)
                 LastChecked(date: updates.lastChecked)
+                    .frame(height: 16, alignment: .leading)
             }
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
         .frame(width: 440)
         .focusEffectDisabled()
+    }
+
+    @ViewBuilder
+    private var actionButton: some View {
+        switch updates.state {
+        case .available:
+            Button("Update") { updates.install() }
+                .focusEffectDisabled()
+                .themedProminentButton()
+        case .downloading:
+            Button("Cancel") { updates.cancelDownload() }
+                .focusEffectDisabled()
+        case .failed:
+            Button("Retry") { updates.retry() }
+                .focusEffectDisabled()
+        case .idle, .checking, .upToDate, .installing:
+            Button("Check Now") { updates.check(userInitiated: true) }
+                .focusEffectDisabled()
+                .disabled(updates.state == .checking || updates.state == .installing)
+        }
     }
 
     private var header: some View {
@@ -103,28 +124,16 @@ private struct LinkIcon<Icon: View>: View {
     }
 }
 
-/// One line saying where updates stand, with the actions that fit.
+/// One fixed-height line showing update status so the card never shifts size.
 struct UpdateStatusLine: View {
     @Bindable var updates: UpdateController
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 8) {
-            HStack(spacing: 8) {
-                content
-            }
-            .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
-            if updates.availableRelease != nil {
-                HStack(spacing: 12) {
-                    Button("Release Notes") { updates.openReleasePage() }
-                        .buttonStyle(.borderless)
-                        .focusEffectDisabled()
-                    Button("Install and Relaunch") { updates.install() }
-                        .focusEffectDisabled()
-                        .themedProminentButton()
-                }
-            }
+        HStack(spacing: 8) {
+            content
         }
         .font(.callout)
+        .frame(maxWidth: .infinity, minHeight: 24, maxHeight: 24, alignment: .leading)
         .accessibilityElement(children: .contain)
     }
 
@@ -135,41 +144,45 @@ struct UpdateStatusLine: View {
             icon("checkmark.circle", .secondary)
             Text(updates.lastChecked == nil ? "Not checked yet" : "No new version")
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
         case .checking:
-            ProgressView().controlSize(.small)
+            ProgressView()
+                .controlSize(.small)
+                .frame(width: 16, height: 16)
             Text("Checking…")
+                .lineLimit(1)
         case .upToDate:
             icon("checkmark.circle.fill", .green)
             Text("Up to date")
+                .lineLimit(1)
         case .available(let release):
             icon("arrow.down.circle.fill", .accentColor)
             Text("Version \(release.version?.description ?? release.tagName) available")
+                .lineLimit(1)
         case .downloading:
             icon("arrow.down.circle", .accentColor)
             ProgressView(updates.downloadProgress)
                 .progressViewStyle(.linear)
                 .labelsHidden()
-            Button("Cancel") { updates.cancelDownload() }
-                .buttonStyle(.borderless)
-                .focusEffectDisabled()
         case .installing:
-            ProgressView().controlSize(.small)
+            ProgressView()
+                .controlSize(.small)
+                .frame(width: 16, height: 16)
             Text("Installing…")
+                .lineLimit(1)
         case .failed(let message):
             icon("exclamationmark.triangle.fill", .orange)
             Text(message)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
-            Button("Retry") { updates.retry() }
-                .buttonStyle(.borderless)
-                .focusEffectDisabled()
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(message)
         }
     }
 
     private func icon(_ name: String, _ tint: Color) -> some View {
         Image(systemName: name)
             .foregroundStyle(tint)
+            .frame(width: 16, height: 16)
             .accessibilityHidden(true)
     }
 }
@@ -179,13 +192,17 @@ private struct LastChecked: View {
     let date: Date?
 
     var body: some View {
-        if let date {
-            TimelineView(.everyMinute) { _ in
-                Text("Last checked \(date.formatted(.relative(presentation: .named)))")
+        Group {
+            if let date {
+                TimelineView(.everyMinute) { _ in
+                    Text("Last checked \(date.formatted(.relative(presentation: .named)))")
+                }
+            } else {
+                Text(" ")
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

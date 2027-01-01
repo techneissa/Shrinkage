@@ -56,16 +56,6 @@ final class UpdateController {
         return nil
     }
 
-    /// The main window's strip shows an update and its installation. A
-    /// check someone started answers in Settings, where they started it.
-    var showsInBanner: Bool {
-        switch state {
-        case .available, .downloading, .installing: true
-        case .failed: failedRelease != nil
-        case .idle, .checking, .upToDate: false
-        }
-    }
-
     private var installsWhenFound: Bool {
         let arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
         return arguments[Self.installWhenFoundKey] as? String == "YES"

@@ -11,7 +11,6 @@ struct ContentView: View {
         @Bindable var model = model
 
         MainLayout {
-            UpdateBanner(updates: updates)
             fileArea
                 .layoutValue(key: MainLayout.Part.self, value: .files)
             SettingsPanel(model: model)
