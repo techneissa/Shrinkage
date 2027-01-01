@@ -219,7 +219,7 @@ for name in "${REFUSALS[@]}"; do
     message=""
     for _ in {1..40}; do
         sleep 0.5
-        message="$(update_log "$pid" | grep refused | tail -1 | sed 's/.*refused: //')"
+        message="$(update_log "$pid" | grep refused | tail -1 | sed 's/.*refused: //' || true)"
         [[ -n "$message" ]] && break
     done
     [[ -n "$message" ]] || { ui_err "$name: no refusal was logged."; exit 1; }
@@ -255,11 +255,11 @@ version="$(app_bundle_version "$INSTALLED")"
 [[ "$version" == "$NEW "* ]] || { ui_err "The installed copy is $version, not $NEW."; exit 1; }
 codesign --verify --deep --strict -R="$REQ" "$INSTALLED" \
     || { ui_err "The installed copy does not carry the release signature."; exit 1; }
-ui_detail "$(printf '%s\n' "$installed_log" | grep Installed | sed 's/.*Installed/Installed/' | tail -1)"
+ui_detail "$(printf '%s\n' "$installed_log" | grep Installed | sed 's/.*Installed/Installed/' | tail -1 || true)"
 ui_step_done "$version running as pid $new_pid"
 
 ui_step 6 "Clean up"
-trashed="$(printf '%s\n' "$installed_log" | grep 'Moved the previous copy to' | sed 's/.*Moved the previous copy to //' | tail -1)"
+trashed="$(printf '%s\n' "$installed_log" | grep 'Moved the previous copy to' | sed 's/.*Moved the previous copy to //' | tail -1 || true)"
 if [[ -n "$trashed" && "$trashed" == "$HOME/.Trash/"*.app && -d "$trashed" ]] \
     && [[ "$(app_bundle_version "$trashed")" == "$OLD "* ]]; then
     rm -rf "$trashed"

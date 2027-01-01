@@ -4,7 +4,7 @@ import Foundation
 enum AppLinks {
     static let repository = URL(string: "https://github.com/techneissa/Shrinkage")!
     static let releases = repository.appending(path: "releases")
-    /// The GitHub API answer that `UpdateFeed` reads.
-    static let latestRelease = URL(string: "https://api.github.com/repos/techneissa/Shrinkage/releases/latest")!
+    /// Redirects to `/releases/tag/<tag>` without hitting `api.github.com` IP rate limits.
+    static let latestRelease = releases.appending(path: "latest")
     static let kofi = URL(string: "https://ko-fi.com/P3E528MZS0")!
 }

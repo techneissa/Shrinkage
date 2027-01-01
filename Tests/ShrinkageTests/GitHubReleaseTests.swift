@@ -38,4 +38,15 @@ struct GitHubReleaseTests {
         #expect(release(tag: "nightly", assets: ["Shrinkage-nightly.zip"]).appArchive == nil)
         #expect(release(tag: "nightly", assets: []).version == nil)
     }
+
+    @Test func extractsTagFromGitHubWebReleaseRedirect() {
+        let latest = URL(string: "https://github.com/techneissa/Shrinkage/releases/latest")!
+        let api = URL(string: "https://api.github.com/repos/techneissa/Shrinkage/releases/latest")!
+        #expect(UpdateFeed.isWebLatestURL(latest))
+        #expect(!UpdateFeed.isWebLatestURL(api))
+
+        let tagURL = URL(string: "https://github.com/techneissa/Shrinkage/releases/tag/v1.1.2")!
+        #expect(UpdateFeed.tag(fromReleaseURL: tagURL) == "v1.1.2")
+        #expect(UpdateFeed.tag(fromReleaseURL: latest) == nil)
+    }
 }

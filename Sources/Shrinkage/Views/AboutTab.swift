@@ -23,6 +23,7 @@ struct AboutTab: View {
                     .frame(height: 16, alignment: .leading)
             }
             .fixedSize(horizontal: false, vertical: true)
+            .transaction { $0.animation = nil }
         }
         .padding(20)
         .frame(width: 440)
@@ -33,19 +34,32 @@ struct AboutTab: View {
     private var actionButton: some View {
         switch updates.state {
         case .available:
-            Button("Update") { updates.install() }
-                .focusEffectDisabled()
-                .themedProminentButton()
+            Button {
+                updates.install()
+            } label: {
+                Text("Update").frame(minWidth: 76)
+            }
+            .focusEffectDisabled()
+            .themedProminentButton()
         case .downloading:
-            Button("Cancel") { updates.cancelDownload() }
-                .focusEffectDisabled()
-        case .failed:
-            Button("Retry") { updates.retry() }
-                .focusEffectDisabled()
-        case .idle, .checking, .upToDate, .installing:
-            Button("Check Now") { updates.check(userInitiated: true) }
-                .focusEffectDisabled()
-                .disabled(updates.state == .checking || updates.state == .installing)
+            Button {
+                updates.cancelDownload()
+            } label: {
+                Text("Cancel").frame(minWidth: 76)
+            }
+            .focusEffectDisabled()
+        case .idle, .checking, .upToDate, .installing, .failed:
+            Button {
+                if case .failed = updates.state {
+                    updates.retry()
+                } else {
+                    updates.check(userInitiated: true)
+                }
+            } label: {
+                Text("Check Now").frame(minWidth: 76)
+            }
+            .focusEffectDisabled()
+            .disabled(updates.state == .checking || updates.state == .installing)
         }
     }
 
@@ -86,12 +100,11 @@ struct AboutTab: View {
 
 /// Version and copyright read from the bundle.
 enum AppInfo {
-    /// "Version 1.0.0 (123)".
+    /// "Version 1.1.2".
     static var versionLine: String {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "?"
-        let build = info["CFBundleVersion"] as? String ?? "?"
-        return "Version \(version) (\(build))"
+        return "Version \(version)"
     }
 
     static var copyright: String {
@@ -129,8 +142,11 @@ struct UpdateStatusLine: View {
     @Bindable var updates: UpdateController
 
     var body: some View {
-        HStack(spacing: 8) {
-            content
+        HStack(alignment: .center, spacing: 8) {
+            leadingIcon
+                .frame(width: 16, height: 16)
+            statusContent
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.callout)
         .frame(maxWidth: .infinity, minHeight: 24, maxHeight: 24, alignment: .leading)
@@ -138,40 +154,48 @@ struct UpdateStatusLine: View {
     }
 
     @ViewBuilder
-    private var content: some View {
+    private var leadingIcon: some View {
         switch updates.state {
         case .idle:
             icon("checkmark.circle", .secondary)
+        case .checking, .installing:
+            ProgressView()
+                .controlSize(.small)
+        case .upToDate:
+            icon("checkmark.circle.fill", .green)
+        case .available:
+            icon("arrow.down.circle.fill", .accentColor)
+        case .downloading:
+            icon("arrow.down.circle", .accentColor)
+        case .failed:
+            icon("exclamationmark.triangle.fill", .orange)
+        }
+    }
+
+    @ViewBuilder
+    private var statusContent: some View {
+        switch updates.state {
+        case .idle:
             Text(updates.lastChecked == nil ? "Not checked yet" : "No new version")
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         case .checking:
-            ProgressView()
-                .controlSize(.small)
-                .frame(width: 16, height: 16)
             Text("Checking…")
                 .lineLimit(1)
         case .upToDate:
-            icon("checkmark.circle.fill", .green)
             Text("Up to date")
                 .lineLimit(1)
         case .available(let release):
-            icon("arrow.down.circle.fill", .accentColor)
             Text("Version \(release.version?.description ?? release.tagName) available")
                 .lineLimit(1)
         case .downloading:
-            icon("arrow.down.circle", .accentColor)
             ProgressView(updates.downloadProgress)
                 .progressViewStyle(.linear)
                 .labelsHidden()
         case .installing:
-            ProgressView()
-                .controlSize(.small)
-                .frame(width: 16, height: 16)
             Text("Installing…")
                 .lineLimit(1)
         case .failed(let message):
-            icon("exclamationmark.triangle.fill", .orange)
             Text(message)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -182,7 +206,6 @@ struct UpdateStatusLine: View {
     private func icon(_ name: String, _ tint: Color) -> some View {
         Image(systemName: name)
             .foregroundStyle(tint)
-            .frame(width: 16, height: 16)
             .accessibilityHidden(true)
     }
 }

@@ -76,6 +76,12 @@ else
     ui_step_done "up to date"
 fi
 
+# `app_sign_local` re-signs the embedded Quick Action inside Shrinkage.app with
+# a local certificate after the previous build. Drop that stamped copy before
+# an incremental xcodebuild so CopyPlugIns refreshes it with the ad-hoc product
+# instead of failing ValidateEmbeddedBinary on the signing mismatch.
+rm -rf ".build/Build/Products/$CONFIG/Shrinkage.app/Contents/PlugIns/ShrinkageQuickAction.appex"
+
 if [[ "$MODE" == "test" ]]; then
     UI_TOTAL_STEPS=4
     XCODEBUILD=(xcodebuild -project Shrinkage.xcodeproj -scheme Shrinkage -configuration "$CONFIG"

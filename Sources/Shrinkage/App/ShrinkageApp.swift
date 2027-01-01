@@ -4,8 +4,18 @@ import SwiftUI
 struct ShrinkageApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = ShrinkageModel()
-    @State private var updates = UpdateController()
+    @State private var updates: UpdateController
     @AppStorage(AppTheme.storageKey) private var storedTheme = AppTheme.standard.rawValue
+
+    init() {
+        let updates = UpdateController()
+        _updates = State(initialValue: updates)
+        if !AppDelegate.isHostingTests {
+            Task { @MainActor in
+                updates.checkIfDue()
+            }
+        }
+    }
 
     private var theme: AppTheme { AppTheme(stored: storedTheme) }
 

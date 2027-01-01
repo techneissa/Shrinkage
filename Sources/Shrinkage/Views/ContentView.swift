@@ -2,7 +2,6 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(ShrinkageModel.self) private var model
-    @Environment(UpdateController.self) private var updates
     @State private var isDropTargeted = false
     /// Whether the activity log is open, remembered between launches.
     @AppStorage("activityLogExpanded") private var isLogExpanded = false
@@ -29,7 +28,6 @@ struct ContentView: View {
         }
         .task {
             openPending()
-            updates.checkIfDue()
         }
     }
 

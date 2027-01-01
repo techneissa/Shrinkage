@@ -81,8 +81,14 @@ final class UpdateController {
         failedRelease = nil
         state = .checking
         task = Task { [feed, defaults] in
+            let started = ContinuousClock.now
             do {
                 let release = try await feed.latestRelease()
+                if userInitiated && !installsWhenFound {
+                    let remaining = .milliseconds(350) - (ContinuousClock.now - started)
+                    if remaining > .zero { try? await Task.sleep(for: remaining) }
+                    if Task.isCancelled { return }
+                }
                 let now = Date()
                 defaults.set(now, forKey: Self.lastCheckKey)
                 lastChecked = now
@@ -102,6 +108,11 @@ final class UpdateController {
                 // that already set the state. URLSession reports it as
                 // URLError.cancelled, not CancellationError.
                 if Task.isCancelled { return }
+                if userInitiated && !installsWhenFound {
+                    let remaining = .milliseconds(350) - (ContinuousClock.now - started)
+                    if remaining > .zero { try? await Task.sleep(for: remaining) }
+                    if Task.isCancelled { return }
+                }
                 Self.log.error("Check failed: \(error.localizedDescription, privacy: .public)")
                 state = userInitiated ? .failed(error.localizedDescription) : .idle
             }
