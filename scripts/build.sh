@@ -5,6 +5,8 @@
 #   scripts/build.sh run [Debug|Release] [file...]   build, replace the running copy, open files
 #   scripts/build.sh build [Debug|Release]
 #   scripts/build.sh test [Debug|Release]
+#   scripts/build.sh build-tests [Debug|Release]     compile and sign tests without running them
+#   scripts/build.sh run-tests [Debug|Release]       run tests built by build-tests
 #   scripts/build.sh install [--open] [--dir DIR]     Release build into /Applications
 #
 # The Xcode project is regenerated only when project.yml changed. A running
@@ -40,8 +42,8 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$MODE" in
-    run|build|test|install) ;;
-    *) ui_err "Unknown mode '$MODE'. Use run, build, test or install."; exit 2 ;;
+    run|build|test|build-tests|run-tests|install) ;;
+    *) ui_err "Unknown mode '$MODE'. Use run, build, test, build-tests, run-tests or install."; exit 2 ;;
 esac
 if [[ -z "$CONFIG" ]]; then
     case "$MODE" in
@@ -58,13 +60,33 @@ for f in "${FILES[@]+"${FILES[@]}"}"; do
     [[ -e "$f" ]] || { ui_err "No such file: $f"; exit 2; }
 done
 
+if [[ "$MODE" == "run-tests" ]]; then
+    app_require_tools xcodebuild || exit 1
+    UI_TOTAL_STEPS=2
+    ui_banner "Shrinkage" "Run tests $CONFIG"
+    XCODEBUILD=(xcodebuild -project Shrinkage.xcodeproj -scheme Shrinkage -configuration "$CONFIG"
+        -destination 'platform=macOS' -derivedDataPath .build)
+    ui_step 1 "Run tests"
+    rm -rf .build/TestResults.xcresult
+    if ! ui_run "${XCODEBUILD[@]}" -resultBundlePath .build/TestResults.xcresult test-without-building; then
+        app_tests_failed
+        exit 1
+    fi
+    ui_step_done "all tests passed"
+    ui_step 2 "Report"
+    ui_step_done "$(app_test_summary)"
+    ui_done "Tests passed" "Re-run one file with: xcodebuild ... -only-testing:ShrinkageTests/<Name>"
+    exit 0
+fi
+
 app_require_tools xcodegen xcodebuild || exit 1
 
 UI_TOTAL_STEPS=3
 case "$MODE" in
     run) SUBTITLE="Build $CONFIG and launch" ;;
     build) SUBTITLE="Build $CONFIG" ;;
-    test) SUBTITLE="Test $CONFIG" ;;
+    test) SUBTITLE="Test $CONFIG"; UI_TOTAL_STEPS=4 ;;
+    build-tests) SUBTITLE="Build tests $CONFIG"; UI_TOTAL_STEPS=2 ;;
     install) SUBTITLE="Install $CONFIG $(app_version_from_project)" ;;
 esac
 ui_banner "Shrinkage" "$SUBTITLE"
@@ -82,12 +104,14 @@ fi
 # instead of failing ValidateEmbeddedBinary on the signing mismatch.
 rm -rf ".build/Build/Products/$CONFIG/Shrinkage.app/Contents/PlugIns/ShrinkageQuickAction.appex"
 
-if [[ "$MODE" == "test" ]]; then
-    UI_TOTAL_STEPS=4
+if [[ "$MODE" == "test" || "$MODE" == "build-tests" ]]; then
     XCODEBUILD=(xcodebuild -project Shrinkage.xcodeproj -scheme Shrinkage -configuration "$CONFIG"
         -destination 'platform=macOS' -derivedDataPath .build)
     ui_step 2 "Build for testing"
-    if ! ui_run "${XCODEBUILD[@]}" build-for-testing; then
+    if ! ui_run "${XCODEBUILD[@]}" \
+        ENABLE_DEBUG_DYLIB=NO \
+        COMPILER_INDEX_STORE_ENABLE=NO \
+        build-for-testing; then
         app_build_failed "just test"
         exit 1
     fi
@@ -96,6 +120,10 @@ if [[ "$MODE" == "test" ]]; then
     # macOS would treat each test run as a new app for privacy answers.
     SIGNED="$(app_sign_local ".build/Build/Products/$CONFIG/Shrinkage.app")" || exit 1
     ui_step_done "compiled · $SIGNED"
+    if [[ "$MODE" == "build-tests" ]]; then
+        ui_done "Test build ready" "Run with: ./scripts/build.sh run-tests"
+        exit 0
+    fi
     ui_step 3 "Run tests"
     rm -rf .build/TestResults.xcresult
     if ! ui_run "${XCODEBUILD[@]}" -resultBundlePath .build/TestResults.xcresult test-without-building; then
