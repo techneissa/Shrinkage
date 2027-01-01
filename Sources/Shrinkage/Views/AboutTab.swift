@@ -5,29 +5,39 @@ struct AboutTab: View {
     @Bindable var updates: UpdateController
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             header
             links
-            SettingsCard(title: "Updates", symbol: "arrow.down.circle") {
-                UpdateStatusLine(updates: updates)
-                Divider()
-                HStack {
-                    Toggle("Check automatically", isOn: $updates.checkAutomatically)
-                        .toggleStyle(.checkbox)
-                        .focusEffectDisabled()
-                    Spacer()
-                    actionButton
-                }
-                .frame(height: 24)
-                LastChecked(date: updates.lastChecked)
-                    .frame(height: 16, alignment: .leading)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .transaction { $0.animation = nil }
+            updatesCard
         }
         .padding(20)
         .frame(width: 440)
         .focusEffectDisabled()
+    }
+
+    private var updatesCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            CardTitle(title: "Updates", symbol: "arrow.down.circle")
+                .frame(height: 22)
+            UpdateStatusLine(updates: updates)
+            Divider()
+            HStack(alignment: .top, spacing: 12) {
+                Toggle("Check automatically", isOn: $updates.checkAutomatically)
+                    .toggleStyle(.checkbox)
+                    .focusEffectDisabled()
+                    .frame(height: 22, alignment: .leading)
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 4) {
+                    actionButton
+                        .frame(height: 22)
+                    LastChecked(date: updates.lastChecked)
+                        .frame(height: 14, alignment: .trailing)
+                }
+            }
+        }
+        .foldingCard()
+        .fixedSize(horizontal: false, vertical: true)
+        .transaction { $0.animation = nil }
     }
 
     @ViewBuilder
@@ -147,10 +157,25 @@ struct UpdateStatusLine: View {
                 .frame(width: 16, height: 16)
             statusContent
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if showsReleaseNotes {
+                Button("Release Notes") {
+                    updates.openReleasePage()
+                }
+                .buttonStyle(.link)
+                .font(.caption)
+                .focusEffectDisabled()
+            }
         }
         .font(.callout)
-        .frame(maxWidth: .infinity, minHeight: 24, maxHeight: 24, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 20, maxHeight: 20, alignment: .leading)
         .accessibilityElement(children: .contain)
+    }
+
+    private var showsReleaseNotes: Bool {
+        switch updates.state {
+        case .downloading, .installing: false
+        case .idle, .checking, .upToDate, .available, .failed: true
+        }
     }
 
     @ViewBuilder
@@ -226,6 +251,6 @@ private struct LastChecked: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .lineLimit(1)
     }
 }

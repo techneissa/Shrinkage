@@ -188,19 +188,6 @@ final class UpdateController {
     }
 
     func openReleasePage() {
-        guard let release = availableRelease else { return }
-        NSWorkspace.shared.open(release.htmlURL)
-    }
-
-    func skipAvailableVersion() {
-        guard let release = availableRelease else { return }
-        defaults.set(release.tagName, forKey: Self.skippedKey)
-        state = .idle
-    }
-
-    func dismiss() {
-        task?.cancel()
-        failedRelease = nil
-        state = .idle
+        NSWorkspace.shared.open(availableRelease?.htmlURL ?? AppLinks.releases)
     }
 }

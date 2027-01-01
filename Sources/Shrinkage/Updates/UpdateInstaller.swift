@@ -107,6 +107,14 @@ enum UpdateInstaller {
         }
         try fileManager.moveItem(at: incoming, to: bundle)
         try? fileManager.removeItem(at: archive)
+
+        // Point PlugInKit at the updated bundle so Finder's Quick Action does
+        // not keep referencing the trashed copy.
+        let quickAction = bundle.appending(path: "Contents/PlugIns/ShrinkageQuickAction.appex")
+        if fileManager.fileExists(atPath: quickAction.path) {
+            _ = try? await Subprocess(executableURL: URL(fileURLWithPath: "/usr/bin/pluginkit"))
+                .run(arguments: ["-a", quickAction.path])
+        }
     }
 
     @MainActor
