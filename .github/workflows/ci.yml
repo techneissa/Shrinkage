@@ -19,23 +19,19 @@ env:
 
 jobs:
   build-and-test:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select Xcode
-        run: |
-          XCODE="$(ls -d /Applications/Xcode_16*.app /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)"
-          echo "Using $XCODE"
-          sudo xcode-select -s "$XCODE"
-          xcodebuild -version
+      - name: Xcode version
+        run: xcodebuild -version
 
       - name: Cache Homebrew downloads
         uses: actions/cache@v4
         with:
           path: ~/Library/Caches/Homebrew
-          key: brew-${{ runner.os }}-${{ runner.arch }}-xcodegen-just-gs-ffmpeg-shellcheck
+          key: brew-${{ runner.os }}-${{ runner.arch }}-macos26-xcodegen-just-gs-ffmpeg-shellcheck
 
       - name: Install missing tools
         run: |
@@ -53,9 +49,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .build/Build/Intermediates.noindex
-          key: derived-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project.yml', 'Sources/**/*.swift', 'Tests/**/*.swift') }}
+          key: derived-${{ runner.os }}-${{ runner.arch }}-macos26-${{ hashFiles('project.yml', 'Sources/**/*.swift', 'Tests/**/*.swift') }}
           restore-keys: |
-            derived-${{ runner.os }}-${{ runner.arch }}-
+            derived-${{ runner.os }}-${{ runner.arch }}-macos26-
 
       - name: Lint scripts
         run: just lint
@@ -63,7 +59,7 @@ jobs:
       - name: Test
         run: |
           if ! just test; then
-            echo "=== Full build/test log (last 120 lines) ==="
-            tail -n 120 "${TMPDIR:-/tmp}/cli-ui-Shrinkage.log" 2>/dev/null || true
+            echo "=== Failed test expectations ==="
+            grep -E '✘|Expectation failed|Issue recorded|failed:' "${TMPDIR:-/tmp}/cli-ui-Shrinkage.log" 2>/dev/null || true
             exit 1
           fi
