@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Lint scripts
         run: shellcheck -x -P SCRIPTDIR scripts/*.sh scripts/lib/app.sh
@@ -29,7 +29,7 @@ jobs:
       NO_LIVE: "1"
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Xcode version
         id: xcode
@@ -39,13 +39,13 @@ jobs:
           echo "key=$version" >> "$GITHUB_OUTPUT"
 
       - name: Cache Homebrew downloads
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/Library/Caches/Homebrew
           key: brew-${{ runner.os }}-${{ runner.arch }}-macos26-xcodegen-gs-ffmpeg
 
       - name: Cache Xcode SDK modules
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             .build/SDKExplicitPrecompiledModules
