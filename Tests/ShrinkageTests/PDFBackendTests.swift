@@ -65,7 +65,8 @@ struct PDFBackendTests {
         let out = dir.appending(path: "out.pdf")
         try await PDFBackend().compact(pdf, to: out, settings: settings) { _ in }
         let result = try #require(PDFDocument(url: out))
-        let types = result.page(at: 1)?.annotations.compactMap(\.type).sorted()
+        // macOS 26 PDFKit pairs a Text note with a companion Popup annotation.
+        let types = result.page(at: 1)?.annotations.compactMap(\.type).filter { $0 != "Popup" }.sorted()
         #expect(types == ["Highlight", "Ink", "StrikeOut", "Text", "Underline"])
 
         // Each appearance is drawn where its annotation is. Viewers other
@@ -112,14 +113,24 @@ struct PDFBackendTests {
         PDFFixtures.writePhotoPDF(to: plain, pages: 1, imageWidth: 300, imageHeight: 400)
         let source = try #require(PDFDocument(url: plain))
         let created = Date(timeIntervalSince1970: 1_788_098_326)
+        let expected = PDFDocumentInfo(
+            title: "Bezoek (31) ü",
+            author: "Eissa",
+            creator: "Canon Scan",
+            producer: "iText® 5.3.5 (Canon Inc.; licensed version)",
+            created: created
+        )
         source.documentAttributes = [
-            PDFDocumentAttribute.titleAttribute: "Bezoek (31) ü",
-            PDFDocumentAttribute.authorAttribute: "Eissa",
-            PDFDocumentAttribute.creatorAttribute: "Canon Scan",
-            PDFDocumentAttribute.producerAttribute: "iText® 5.3.5 (Canon Inc.; licensed version)",
+            PDFDocumentAttribute.titleAttribute: expected.title!,
+            PDFDocumentAttribute.authorAttribute: expected.author!,
+            PDFDocumentAttribute.creatorAttribute: expected.creator!,
+            PDFDocumentAttribute.producerAttribute: expected.producer!,
             PDFDocumentAttribute.creationDateAttribute: created,
         ]
         #expect(source.write(to: pdf))
+        // On macOS 15/26, PDFDocument.write overwrites Producer and CreationDate
+        // with Quartz defaults; stamp the fixture so Shrinkage receives the real metadata.
+        try PDFInfoUpdate.append(expected.entries(now: created), to: pdf)
 
         let out = dir.appending(path: "out.pdf")
         try await PDFBackend().compact(pdf, to: out, settings: PDFSettings()) { _ in }
